@@ -12,6 +12,7 @@ from typing import Literal
 
 from tqdm import tqdm
 
+
 def parse_graph() -> dict[str, list[str]]:
     graph = defaultdict(list)
     with open("contiguous-usa.dat") as f:
@@ -104,7 +105,7 @@ class Game:
                 stack += [
                     node
                     for node in self.graph[current]
-                    if node in self.claims[0] and node not in seen
+                    if node in self.claims[0] and node not in seen and node not in stack
                 ]
             largest = max(largest, count)
 
