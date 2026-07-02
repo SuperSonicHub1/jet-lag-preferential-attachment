@@ -1,9 +1,16 @@
+"""
+TODO:
+- Incorporate distance and cost.
+- "Render" the game so we can see preferential attachment in action.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
 from functools import lru_cache, cached_property
 import random
-from dataclasses import dataclass
-from collections import defaultdict
 from typing import Literal
 
+from tqdm import tqdm
 
 def parse_graph() -> dict[str, list[str]]:
     graph = defaultdict(list)
@@ -34,7 +41,8 @@ class Game:
         self.graph = parse_graph()
         self.claims = defaultdict(list)
         self.flop = []
-        self.rounds = 0
+        assert 0 <= rounds <= len(self.graph)
+        self.rounds = rounds
 
     def start(self) -> None:
         # Populate the flop
@@ -67,18 +75,40 @@ class Game:
     def play(self) -> None:
         self.start()
         player = 0
-        while len(self.claims[0]) + len(self.claims[1]) < len(self.graph):
+        for _ in range(self.rounds):
             self.take_turn(player)
             player = (player + 1) % 2
-        assert set(self.claims[0] + self.claims[1]) == self._node_set
 
     @cached_property
     def summary(self) -> Summary:
-        claims_0 = len(self.claims[0])
-        claims_1 = len(self.claims[1])
+        claims_0 = self.count_largest_component(0)
+        claims_1 = self.count_largest_component(1)
         return Summary(
-            (claims_0, claims_1), int(claims_1 >= claims_0)  # ty:ignore[invalid-argument-type]
+            (claims_0, claims_1),
+            int(claims_1 >= claims_0),  # ty:ignore[invalid-argument-type]
         )
+
+    def count_largest_component(self, player: Player) -> int:
+        seen = set()
+        # Searching for the largest component in the subgraph induced by self.claims[player]
+        largest = 0
+        claims_mut = list(self.claims[player])
+        while len(claims_mut) > 0:
+            # Explore the connected component of the node off the claims stack w/ DFS
+            count = 0
+            stack = [claims_mut.pop()]
+            while len(stack) > 0:
+                current = stack.pop()
+                seen.add(current)
+                count += 1
+                stack += [
+                    node
+                    for node in self.graph[current]
+                    if node in self.claims[0] and node not in seen
+                ]
+            largest = max(largest, count)
+
+        return largest
 
     @lru_cache
     def _degree(self, node: str) -> int:
@@ -99,6 +129,14 @@ class Game:
         return set(self.graph)
 
 
-game = Game(10)
-game.play()
-print(game.summary, game.claims)
+total_games = 30000
+wins_1 = 0
+
+for _ in tqdm(range(total_games)):
+    random.seed()
+    game = Game(20)
+    game.play()
+    # print(game.summary, game.claims)
+    wins_1 += game.summary.winner
+
+print("Win frequency of player 1:", wins_1 / total_games)
