@@ -4,6 +4,8 @@ TODO:
 - "Render" the game so we can see preferential attachment in action.
 """
 
+from tkinter import NO
+
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache, cached_property
@@ -29,7 +31,7 @@ type Player = Literal[0] | Literal[1]
 @dataclass(frozen=True)
 class Summary:
     claims: tuple[int, int]
-    winner: Player
+    winner: Player | None
 
 
 class Game:
@@ -86,7 +88,11 @@ class Game:
         claims_1 = self.count_largest_component(1)
         return Summary(
             (claims_0, claims_1),
-            int(claims_1 >= claims_0),  # ty:ignore[invalid-argument-type]
+            (
+                int(claims_1 > claims_0)
+                if claims_0 != claims_1
+                else None  # ty:ignore[invalid-argument-type]
+            ),
         )
 
     def count_largest_component(self, player: Player) -> int:
@@ -132,12 +138,18 @@ class Game:
 
 total_games = 30000
 wins_1 = 0
+ties = 0
 
 for _ in tqdm(range(total_games)):
     random.seed()
     game = Game(20)
     game.play()
     # print(game.summary, game.claims)
-    wins_1 += game.summary.winner
+
+    if game.summary.winner is not None:
+        wins_1 += game.summary.winner
+    else:
+        ties += 1
 
 print("Win frequency of player 1:", wins_1 / total_games)
+print("Tie frequency:", ties / total_games)
